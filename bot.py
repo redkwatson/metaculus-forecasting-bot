@@ -408,6 +408,26 @@ def next_model() -> str:
     return names[_turn["n"] % len(names)]
 
 
+class QuotaExhausted(BaseException):
+    """The model key has no quota left. Not an ordinary error: the run must stop at once and post
+    nothing for the question in hand (a forecast made from half the research is worse than none)."""
+
+
+def _quota_details(body: str):
+    """Return (is_daily_limit, seconds_to_wait) from a Google 429 answer."""
+    daily, wait = False, 0.0
+    try:
+        for d in json.loads(body).get("error", {}).get("details", []):
+            for v in d.get("violations", []) or []:
+                if "PerDay" in str(v.get("quotaId", "")):
+                    daily = True
+            if "retryDelay" in d:
+                wait = float(str(d["retryDelay"]).rstrip("s") or 0)
+    except Exception:
+        pass
+    return daily, wait
+
+
 def call_gemini(model: str, prompt: str, temperature: float) -> str:
     """Google's own endpoint. Its OpenAI-style endpoint did not answer in testing (2026-12-23)."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -421,7 +441,14 @@ def call_gemini(model: str, prompt: str, temperature: float) -> str:
                       "generationConfig": {"temperature": temperature}},
                 timeout=240,
             )
-            if r.status_code in (429, 500, 502, 503, 529):
+            if r.status_code == 429:
+                daily, wait = _quota_details(r.text)
+                last = f"429 {r.text[:1500]}"
+                if daily or attempt == 3:
+                    raise QuotaExhausted(last)
+                time.sleep(min(max(wait, 10.0), 70.0))
+                continue
+            if r.status_code in (500, 502, 503, 529):
                 last = f"{r.status_code} {r.text[:200]}"
                 time.sleep(15 * (attempt + 1))
                 continue
@@ -883,6 +910,12 @@ def main() -> int:
             title = post.get("title") or (post.get("question") or {}).get("title") or ""
             try:
                 result = handle(post, tournament)
+            except QuotaExhausted as e:
+                log(f"  {post['id']} | {title[:80]} | NOT FORECAST: the model key has no quota left")
+                log("STOPPED EARLY: model quota used up. Nothing was posted for the question in hand.")
+                log("Limit message from the model provider:", str(e)[:1500])
+                log(f"finished: {done} forecast(s), {failed} error(s), stopped on quota")
+                return 0
             except Exception as e:
                 result = f"ERROR: {e}"
                 failed += 1
