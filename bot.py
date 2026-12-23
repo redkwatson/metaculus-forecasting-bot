@@ -389,7 +389,9 @@ def default_model() -> str:
     if MODEL:
         return MODEL
     if OPENROUTER_API_KEY:
-        return "anthropic/claude-sonnet-5.6"
+        # Free models only by default, so a run can never spend the account's balance by accident.
+        # A paid model has to be named on purpose in the MODEL variable.
+        return "z-ai/glm-5.3:free,nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free"
     if GEMINI_API_KEY:
         return "gemini-3.6-flash"
     if NEBIUS_API_KEY:
