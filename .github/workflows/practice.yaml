@@ -1,0 +1,35 @@
+name: Practice run (not scored)
+
+# Run by hand to check the keys work. Forecasts go to the unscored bot-testing-area only.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "1 = post nothing, 0 = post to the practice area"
+        default: "1"
+
+jobs:
+  practice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python test_bot.py
+      - run: python bot.py
+        env:
+          METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          NEBIUS_API_KEY: ${{ secrets.NEBIUS_API_KEY }}
+          ASKNEWS_API_KEY: ${{ secrets.ASKNEWS_API_KEY }}
+          MODEL: ${{ vars.MODEL }}
+          TOURNAMENTS: bot-testing-area
+          AUTO_SEASON: "0"
+          RUNS_PER_QUESTION: "2"
+          MAX_QUESTIONS_PER_RUN: "4"
+          DRY_RUN: ${{ inputs.dry_run }}

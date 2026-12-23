@@ -1,0 +1,44 @@
+name: Forecast on open tournament questions
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "1 = make forecasts but post nothing"
+        default: "1"
+      tournaments:
+        description: "Tournament ids, comma separated"
+        default: ""
+  # The timer is switched OFF until the practice runs have been checked.
+  # To switch it on, remove the "#" from the two lines below.
+  # schedule:
+  #   - cron: "7,27,47 * * * *"   # every 20 minutes; questions stay open about 3 hours
+
+concurrency:
+  group: forecast
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python test_bot.py
+      - run: python bot.py
+        env:
+          METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          NEBIUS_API_KEY: ${{ secrets.NEBIUS_API_KEY }}
+          ASKNEWS_API_KEY: ${{ secrets.ASKNEWS_API_KEY }}
+          MODEL: ${{ vars.MODEL }}
+          RUNS_PER_QUESTION: ${{ vars.RUNS_PER_QUESTION || '5' }}
+          TOURNAMENTS: ${{ inputs.tournaments || vars.TOURNAMENTS || 'minibench,fall-futureeval-2026' }}
+          UPDATE_TOURNAMENTS: ${{ vars.UPDATE_TOURNAMENTS }}
+          DRY_RUN: ${{ inputs.dry_run || '1' }}
