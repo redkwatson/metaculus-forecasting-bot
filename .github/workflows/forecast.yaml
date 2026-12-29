@@ -9,10 +9,9 @@ on:
       tournaments:
         description: "Tournament ids, comma separated"
         default: ""
-  # The timer is switched OFF until the practice runs have been checked.
-  # To switch it on, remove the "#" from the two lines below.
-  # schedule:
-  #   - cron: "7,27,47 * * * *"   # every 20 minutes; questions stay open about 3 hours
+  # Timer switched ON 2026-12-28 for MiniBench only. To switch it off, put "#" in front of the two lines below.
+  schedule:
+    - cron: "7,27,47 * * * *"   # every 20 minutes; questions stay open about 3 hours
 
 concurrency:
   group: forecast
@@ -39,6 +38,8 @@ jobs:
           ASKNEWS_API_KEY: ${{ secrets.ASKNEWS_API_KEY }}
           MODEL: ${{ vars.MODEL }}
           RUNS_PER_QUESTION: ${{ vars.RUNS_PER_QUESTION || '5' }}
-          TOURNAMENTS: ${{ inputs.tournaments || vars.TOURNAMENTS || 'minibench,fall-futureeval-2026' }}
+          TOURNAMENTS: ${{ inputs.tournaments || vars.TOURNAMENTS || 'minibench' }}
+          AUTO_SEASON: ${{ vars.AUTO_SEASON || '0' }}   # 0 = only the tournaments named above; a new season needs a yes first
           UPDATE_TOURNAMENTS: ${{ vars.UPDATE_TOURNAMENTS }}
-          DRY_RUN: ${{ inputs.dry_run || '1' }}
+          # Timer runs post for real; runs started by hand post nothing unless dry_run is set to 0.
+          DRY_RUN: ${{ github.event_name == 'schedule' && '0' || inputs.dry_run || '1' }}
